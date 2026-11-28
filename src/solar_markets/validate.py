@@ -5,6 +5,7 @@ Inputs:  DHS household recode (data/raw/dhs; never committed, DHS terms forbid r
 Outputs: reports/dhs_validation.csv     household-weighted shares per district, DHS vs ours
          reports/dhs_validation.json    national DHS shares and agreement statistics
          reports/dhs_validation.png     scatter plots, one point per district
+         reports/outlier_districts.csv  districts where the model, census or DHS disagree, and why
 Owner:   A (labels & data); see Part 18 of the team playbook (DHS as an independent check).
 
     python -m solar_markets.validate --config config.yml
@@ -73,6 +74,37 @@ COMPARISONS = [  # (our column, DHS column, description)
 ]
 
 
+CAUSES = {
+    "labels": "census label off: its estimated solar/grid split disagrees with DHS, the model "
+              "does not",
+    "since_2022": "model and census agree, DHS differs: change since 2022 or survey error",
+    "model": "model off against both census and DHS",
+}
+
+
+def outlier_districts(table: pd.DataFrame, threshold_pp: float) -> pd.DataFrame:
+    """Districts where the calibrated model is `threshold_pp` or more off the census or DHS.
+
+    DHS is only used to explain the error here, never to train or calibrate. The model is
+    calibrated to the GOGLA total, which sits between the census and DHS levels, so both
+    differences are read as they are.
+    """
+    d = table.dropna(subset=["solar_share", "solar_share_pred", "dhs_solar"]).copy()
+    d["model_vs_census_pp"] = 100 * (d["solar_share_pred"] - d["solar_share"])
+    d["model_vs_dhs_pp"] = 100 * (d["solar_share_pred"] - d["dhs_solar"])
+    d["census_vs_dhs_pp"] = 100 * (d["solar_share"] - d["dhs_solar"])
+    off_census = d["model_vs_census_pp"].abs() >= threshold_pp
+    off_dhs = d["model_vs_dhs_pp"].abs() >= threshold_pp
+    d["cause"] = np.select([off_census & ~off_dhs, ~off_census & off_dhs, off_census & off_dhs],
+                           ["labels", "since_2022", "model"], default="")
+    d = d[d["cause"] != ""]
+    d["explanation"] = d["cause"].map(CAUSES)
+    order = d[["model_vs_census_pp", "model_vs_dhs_pp"]].abs().max(axis=1)
+    cols = ["district_code", "district", "solar_share", "dhs_solar", "solar_share_pred",
+            "model_vs_census_pp", "model_vs_dhs_pp", "census_vs_dhs_pp", "cause", "explanation"]
+    return d.loc[order.sort_values(ascending=False).index, cols]
+
+
 def save_plot(df: pd.DataFrame, year: int, out: Path) -> None:
     import matplotlib
 
@@ -120,12 +152,23 @@ def run(cfg: dict) -> None:
     }
     (paths.reports / "dhs_validation.json").write_text(json.dumps(summary, indent=2))
     save_plot(table, dcfg["year"], paths.reports / "dhs_validation.png")
+    outliers = None
+    if "solar_share_pred" in table:
+        outliers = outlier_districts(table, dcfg.get("outlier_pp", 8))
+        outliers.to_csv(paths.reports / "outlier_districts.csv", index=False)
+        summary["outliers"] = outliers["cause"].value_counts().to_dict()
+        (paths.reports / "dhs_validation.json").write_text(json.dumps(summary, indent=2))
 
     print(f"{summary['survey']}: {len(hh):,} households, {len(table)} districts")
     print("National (weighted): " + ", ".join(f"{g} {v:.1%}" for g, v in summary["national"].items()))
     for desc, a in summary["agreement"].items():
         print(f"  {desc:58s} r={a['pearson_r']:.2f}  rank r={a['rank_r']:.2f}  "
               f"MAE={a['mae_pp']:.1f} pp  ours-DHS={a['mean_diff_pp']:+.1f} pp")
+    if outliers is not None and len(outliers):
+        print(f"Outlier districts (model {dcfg.get('outlier_pp', 8)} pp or more off):")
+        for r in outliers.itertuples():
+            print(f"  {r.district:11s} vs census {r.model_vs_census_pp:+5.1f} pp, "
+                  f"vs DHS {r.model_vs_dhs_pp:+5.1f} pp: {r.cause}")
 
 
 def main() -> None:

@@ -140,6 +140,9 @@ validation:
     solar_codes: [2]         # solar lantern / standalone solar system
     grid_codes: [1]          # electricity
     missing_codes: [99]
+    # A district is an outlier when the calibrated model is this many points off the census or
+    # DHS; reports/outlier_districts.csv says which of the three is likely wrong.
+    outlier_pp: 8
 
 webmap:
   # Who should serve a sector's unlit homes (docs/user-gaps.md). A sector is a grid job when at
