@@ -1,6 +1,6 @@
 name: Underserved solar market, Rwanda
 file: rwa_ogs_underserved_2022_1km_open.tif
-version: 0.1 (OSEAS 2026 midpoint), open variant
+version: 0.2 (after OSEAS 2026 jury feedback), open variant
 direction: 1 = most households with neither grid electricity nor off-grid solar per pixel; 0 = none (or
   nobody lives there)
 units: dimensionless index, 0-1

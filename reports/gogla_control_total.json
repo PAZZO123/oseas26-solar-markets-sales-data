@@ -1,0 +1,28 @@
+{
+  "source": "GOGLA Global Off-Grid Solar Market Reports and Rwanda Country Brief (gogla_rwa_sales.csv)",
+  "reference_date": "2022-08-15",
+  "households": 3312743.0,
+  "central": {
+    "lifetime_years": 3.0,
+    "coverage": 1.0,
+    "units_per_household": 1.0,
+    "installed_units": 609879.7391304348,
+    "solar_share": 0.18410113284683866
+  },
+  "central_share": 0.18410113284683866,
+  "range": [
+    0.11524631321877501,
+    0.287331573553213
+  ],
+  "derived_periods_in_window": [
+    "H2 2021",
+    "H1 2022"
+  ],
+  "periods_before_reference": 13,
+  "compare": {
+    "census_2022_main_light_solar": 0.13918123228997842,
+    "reg_offgrid_access_2022_01": 0.197
+  },
+  "assumptions": "Units sold are spread evenly over each reporting period and count as working for the product lifetime. GOGLA covers its affiliates only (coverage < 1 adds unreported sales); some households own several products or replaced a broken one (units_per_household > 1). H2 2021, H1 2022 and 2023 are derived from GOGLA's rounded percentage changes.",
+  "generated": "2026-11-28"
+}

@@ -19,7 +19,8 @@ labels:
   # census:        Rwanda PHC5 2022 public microdata (h15, solar separate), needs a NISR login
   # census_tables: published PHC5 2022 tables, no login; solar vs grid split is estimated
   #                (see src/solar_markets/census_tables.py)
-  # dhs:           Rwanda DHS 2019-20 household recode + GPS clusters (not implemented yet)
+  # dhs:           DHS cluster labels (not implemented yet; DHS 2019-20 has no solar question and
+  #                DHS 2025 stays validation only, see docs/jury-feedback.md)
   source: census_tables
   admin_level: sector     # sector | district
   census:
@@ -167,7 +168,7 @@ export:
   # Pixels with fewer people than this are nodata in the penetration layer (parks, lakes).
   min_population: 5
   nodata: -9999
-  version: "0.1 (OSEAS 2026 midpoint)"
+  version: "0.2 (after OSEAS 2026 jury feedback)"
   labels_description: >-
     Rwanda Population and Housing Census 2022 (PHC5, NISR), main source of lighting per sector
     from the published tables C1.3, C1.5 and 8.12 (full census); the solar vs grid split per

@@ -81,9 +81,12 @@ def save_plot(sales: pd.DataFrame, at: pd.Timestamp, lifetimes: list[float], out
 
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(11, 4))
     colours = np.where(sales["status"] == "published", "tab:orange", "tab:grey")
-    a1.bar(sales["period"], sales["units"] / 1e3, color=colours)
+    bars = a1.bar(sales["period"], sales["units"] / 1e3, color=colours)
+    for bar, days in zip(bars, (sales["end"] - sales["start"]).dt.days):
+        if days > 200:                                   # a full year, not a half year
+            bar.set_hatch("//")
     a1.set(ylabel="thousand units sold (GOGLA affiliates)",
-           title="Rwanda solar kit sales (grey = derived from % change)")
+           title="Rwanda solar kit sales\n(grey = derived from % change; hatched = full year)")
     a1.tick_params(axis="x", rotation=60)
     days = pd.date_range(sales["start"].min() + pd.Timedelta(days=365), sales["end"].max(),
                          freq="MS")

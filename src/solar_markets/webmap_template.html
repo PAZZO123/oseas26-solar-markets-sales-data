@@ -655,7 +655,13 @@
   }
   function sinceText() {
     return D.since ? "Solar has grown since 2022: the " + D.since.survey + " survey finds " + fmt(D.since.solar, "pct") +
-      " of homes lit by solar nationally, against " + fmt(D.calibration.target_share, "pct") + " in the census." : "";
+      " of homes lit by solar nationally, against " + fmt(D.calibration.census_share || D.calibration.target_share, "pct") + " in the census." : "";
+  }
+  function salesText() {   // how much solar the map shows comes from GOGLA sales, not the census
+    var c = D.calibration;
+    return c.source && c.source.indexOf("GOGLA") === 0 ?
+      "How much solar the map shows is set by solar sales: GOGLA's reported kit sales still in use on census day 2022 cover about " +
+      fmt(c.target_share, "pct") + " of homes. The census and the satellite clues decide where that solar is." : "";
   }
   function sureSection(p) {   // only on the sectors to check on the ground first
     if (!p.checks || !p.checks.length) return "";
@@ -942,6 +948,7 @@
     "<p>About <b>" + fmt(D.totals.unserved_hh, "int") + "</b> of " + fmt(D.totals.households, "int") + " households had neither in 2022 (model estimate). " +
     "The <i>Who should serve them</i> layer splits them between the grid company, solar companies already selling there, and places the solar market has not reached. " +
     esc(sinceText()) + "</p>" +
+    (salesText() ? "<p>" + esc(salesText()) + "</p>" : "") +
     '<p><a href="' + D.links.limitations + '" target="_blank" rel="noopener">What the map cannot see</a> &middot; ' +
     '<a href="' + D.links.user_gaps + '" target="_blank" rel="noopener">Who the map is for</a> &middot; ' +
     '<a href="' + D.links.repo + '" target="_blank" rel="noopener">Code and data sources</a></p>';

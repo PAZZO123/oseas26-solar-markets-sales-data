@@ -1,6 +1,6 @@
 name: Off-grid solar penetration, Rwanda
 file: rwa_ogs_penetration_2022_1km_open.tif
-version: 0.1 (OSEAS 2026 midpoint), open variant
+version: 0.2 (after OSEAS 2026 jury feedback), open variant
 direction: 1 = highest predicted share of households using off-grid solar; 0 = no predicted solar use;
   nodata where (almost) nobody lives
 units: dimensionless index, 0-1

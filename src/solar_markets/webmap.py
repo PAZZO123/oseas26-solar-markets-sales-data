@@ -89,8 +89,9 @@ LAYERS = [
      "table_unit": "homes in this sector"},
     {"key": "penetration", "group": "Results", "name": "Solar penetration",
      "short": "Share of homes lit by solar",
-     "description": "Estimated share of households whose main light is solar (calibrated to the "
-                    "2022 census). Blank where almost nobody lives.",
+     "description": "Estimated share of households whose main light is solar in 2022, scaled so "
+                    "the national total matches solar sales (GOGLA) or the census; see About "
+                    "this map. Blank where almost nobody lives.",
      "cmap": "viridis", "log": False, "unit": "of households", "format": "pct",
      "metric": "pred_solar", "metric_label": "of households use solar (model estimate)",
      "colour_note": "yellow = more solar, dark purple = little solar", "table_unit": "of homes"},
