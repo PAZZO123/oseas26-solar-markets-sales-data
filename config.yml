@@ -174,7 +174,15 @@ export:
     sector is estimated, see LIMITATIONS.md
   authors: [PAZZO123, irumvag, Raissa12best, Theogene120]
   # The Meta RWI input is CC BY-NC 4.0, so the layers carry its non-commercial term.
-  licence: CC BY-NC 4.0 (layers); code under the repository licence
+  licence: CC BY-NC 4.0 (layers); code under the MIT licence
+
+variants:
+  # python -m solar_markets.variant: the same pipeline with some inputs left out.
+  open:
+    # The Meta RWI is the only non-commercial input; without it the layers are CC BY 4.0.
+    drop_features: [rwi]
+    file_suffix: _open
+    licence: CC BY 4.0 (layers, no Meta RWI input); code under the MIT licence
 
 paths:
   raw: data/raw

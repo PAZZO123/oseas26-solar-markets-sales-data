@@ -1,0 +1,16 @@
+{
+  "target_share": 0.18410113284683866,
+  "target_source": "GOGLA solar kit sales, installed base on 2022-08-15 (3-year lifetime, coverage 1; scenario range 11.5%-28.7%)",
+  "avg_household_size": 4.062454588236998,
+  "households_total": 3386435.75,
+  "solar_households_before": 482278.875,
+  "solar_households_after": 623446.75,
+  "solar_households_target": 623446.6578880337,
+  "logit_shift": 0.32241304218801486,
+  "census_share": 0.13918123228997842,
+  "district_mae_pp": 5.277339528825232,
+  "district_worst": {
+    "district": "Bugesera",
+    "error_pp": 17.252328263792315
+  }
+}

@@ -9,7 +9,7 @@ import yaml
 
 from solar_markets.config import PROJECT_ROOT
 
-LAYERS = sorted((PROJECT_ROOT / "outputs").glob("*_ogs_*.tif"))
+LAYERS = sorted((PROJECT_ROOT / "outputs").glob("**/*_ogs_*.tif"))
 REQUIRED_META = ["direction", "reference_year", "method", "labels", "features", "limitations"]
 
 
@@ -26,3 +26,11 @@ def test_layer_is_eae_conformant(tif: Path):
     meta = yaml.safe_load(meta_file.read_text(encoding="utf-8"))
     for key in REQUIRED_META:
         assert meta.get(key), f"'{key}' missing in {meta_file.name}"
+
+
+@pytest.mark.skipif(not LAYERS, reason="no exported layers yet")
+@pytest.mark.parametrize("tif", LAYERS, ids=lambda p: p.name)
+def test_licence_matches_the_inputs(tif: Path):
+    meta = yaml.safe_load(tif.with_suffix(".yml").read_text(encoding="utf-8"))
+    uses_rwi = any("Relative Wealth Index" in f for f in meta["features"])
+    assert ("BY-NC" in meta["licence"]) == uses_rwi
