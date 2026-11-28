@@ -1,4 +1,5 @@
 import copy
+import json
 
 import geopandas as gpd
 import numpy as np
@@ -100,8 +101,11 @@ def test_run_end_to_end_on_synthetic_stack(tmp_path):
     cv = pd.read_csv(tmp_path / "reports" / "cv_results.csv")
     assert len(cv) == 2 * 2 * 3          # targets x CV schemes x models
     assert set(cv["cv"]) == {"random", "blocked by district_code"}
+    choice = json.loads((tmp_path / "reports" / "model_choice.json").read_text())
     for target in ("solar_share", "grid_share"):
-        assert (tmp_path / "models" / f"lgbm_{target}.txt").exists()
+        # The labels are linear in night lights, so auto keeps the linear model.
+        assert choice[target]["model"] == "linear"
+        assert (tmp_path / "models" / f"linear_{target}.json").exists()
         with rasterio.open(tmp_path / "outputs" / f"{target}_pred.tif") as src:
             pred = src.read(1)
         assert np.isnan(pred[:, -1]).all()
@@ -113,3 +117,27 @@ def test_run_end_to_end_on_synthetic_stack(tmp_path):
     reagg = pd.read_csv(tmp_path / "reports" / "reaggregation.csv")
     assert reagg["solar_share_pred"].notna().all()
     assert (tmp_path / "reports" / "feature_importance.png").exists()
+
+
+def _cv(linear_r2: float, lgbm_r2: float) -> pd.DataFrame:
+    return pd.DataFrame({"target": "solar_share", "cv": ["random", "blocked by d", "blocked by d"],
+                         "model": ["lightgbm", "linear", "lightgbm"],
+                         "r2": [0.9, linear_r2, lgbm_r2], "mae_pp": [1.0, 8.0, 8.1]})
+
+
+def test_auto_keeps_linear_unless_lightgbm_is_clearly_better():
+    assert M.choose_model(_cv(0.23, 0.21), "solar_share", "auto", 0.02)["model"] == "linear"
+    assert M.choose_model(_cv(0.23, 0.24), "solar_share", "auto", 0.02)["model"] == "linear"
+    assert M.choose_model(_cv(0.61, 0.66), "solar_share", "auto", 0.02)["model"] == "lightgbm"
+    forced = M.choose_model(_cv(0.23, 0.21), "solar_share", "lightgbm", 0.02)
+    assert forced["model"] == "lightgbm" and forced["blocked_cv"]["linear"]["r2"] == 0.23
+    with pytest.raises(ValueError):
+        M.choose_model(_cv(0.2, 0.2), "solar_share", "xgboost", 0.02)
+
+
+def test_linear_shap_values_add_up_to_the_prediction():
+    X = pd.DataFrame({"a": [0.0, 1, 2, 3], "b": [1.0, 0, 2, 5]})
+    y = 0.5 + 0.1 * X["a"].to_numpy() - 0.05 * X["b"].to_numpy()
+    m = M.LinearModel().fit(X, y)
+    sv = m.shap_values(X)
+    assert sv.sum(axis=1) + y.mean() == pytest.approx(m.predict(X))

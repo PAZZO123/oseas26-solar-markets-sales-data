@@ -80,6 +80,11 @@ model:
   random_state: 42
   n_splits: 5
   block_column: district_code   # spatial block for blocked cross-validation
+  # Which model makes the maps: auto keeps the simpler linear model unless LightGBM beats it in
+  # blocked CV by more than min_r2_gain (R2). Or force one: linear | lightgbm, or per target,
+  # e.g. {solar_share: linear, grid_share: auto}. The choice is saved to reports/model_choice.json.
+  final_model: auto
+  min_r2_gain: 0.02
   # Small trees and strong regularisation: only ~416 sector labels.
   lightgbm:
     n_estimators: 200

@@ -36,7 +36,7 @@ import pandas as pd
 import rasterio
 import yaml
 
-from solar_markets.config import cli_args, get_paths, load_config
+from solar_markets.config import cli_args, get_paths, load_config, map_models
 from solar_markets.export import normalise, unserved_households
 from solar_markets.features import KM_PER_DEG, Grid, area_zones, zone_means
 
@@ -434,7 +434,9 @@ def model_errors(reports: Path) -> dict[str, float]:
     if not path.exists():
         return {}
     cv = pd.read_csv(path)
-    blocked = cv[cv["cv"].str.startswith("blocked") & (cv["model"] == "lightgbm")]
+    models = map_models(reports)
+    blocked = cv[cv["cv"].str.startswith("blocked")]
+    blocked = blocked[blocked["model"] == blocked["target"].map(models).fillna("lightgbm")]
     return {t: round(float(e), 1) for t, e in zip(blocked["target"], blocked["mae_pp"])}
 
 

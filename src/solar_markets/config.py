@@ -56,6 +56,22 @@ def use_system_certificates() -> None:
     truststore.inject_into_ssl()
 
 
+MODEL_NAMES = {"linear": "Linear regression", "lightgbm": "LightGBM"}
+
+
+def map_models(reports: Path) -> dict[str, str]:
+    """Model behind each target's map ({target: 'linear' | 'lightgbm'}), from the model stage.
+
+    Runs from before reports/model_choice.json existed used LightGBM for every target.
+    """
+    path = reports / "model_choice.json"
+    if not path.exists():
+        return {}
+    import json
+
+    return {t: c["model"] for t, c in json.loads(path.read_text()).items()}
+
+
 def cli_args(description: str, flags: dict[str, str] | None = None) -> argparse.Namespace:
     """Common command-line arguments for every pipeline stage, plus on/off `flags` {flag: help}."""
     parser = argparse.ArgumentParser(description=description)

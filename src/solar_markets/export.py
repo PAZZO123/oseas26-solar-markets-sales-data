@@ -26,7 +26,7 @@ import pandas as pd
 import rasterio
 import yaml
 
-from solar_markets.config import cli_args, get_paths, load_config
+from solar_markets.config import MODEL_NAMES, cli_args, get_paths, load_config, map_models
 
 SOURCES = {
     "ntl": "VIIRS annual night lights V2.2, Earth Observation Group (CC BY 4.0)",
@@ -64,16 +64,17 @@ def write_cog(arr: np.ndarray, profile: dict, nodata: float, description: str, o
         dst.update_tags(direction="1 = high", metadata=out.with_suffix(".yml").name)
 
 
-def validation_text(cv: pd.DataFrame | None, target: str) -> str:
+def validation_text(cv: pd.DataFrame | None, target: str, model: str = "lightgbm") -> str:
     if cv is None:
         return "not available (run solar_markets.model)"
-    d = cv[(cv["target"] == target) & (cv["model"] == "lightgbm")]
+    d = cv[(cv["target"] == target) & (cv["model"] == model)]
     parts = [f"{r.cv} CV R2 = {r.r2:.2f}, MAE = {r.mae_pp:.1f} pp" for r in d.itertuples()]
-    return f"LightGBM, {target}: " + "; ".join(parts)
+    return f"{MODEL_NAMES[model]}, {target}: " + "; ".join(parts)
 
 
 def metadata(cfg: dict, layer: dict, norm: tuple[float, float], cv: pd.DataFrame | None,
-             cal: dict | None) -> dict:
+             cal: dict | None, models: dict[str, str] | None = None) -> dict:
+    models = models or {}
     ex, country = cfg["export"], cfg["country"]
     lo_pct, hi_pct = ex["normalise_percentiles"]
     norm_text = (f"{'log1p, then ' if layer['log'] else ''}min-max between percentile {lo_pct} "
@@ -97,7 +98,8 @@ def metadata(cfg: dict, layer: dict, norm: tuple[float, float], cv: pd.DataFrame
         "method": layer["method"],
         "labels": ex["labels_description"],
         "features": [SOURCES.get(f, f) for f in cfg["features"]],
-        "validation": "; ".join(validation_text(cv, t) for t in layer["targets"]),
+        "validation": "; ".join(validation_text(cv, t, models.get(t, "lightgbm"))
+                                for t in layer["targets"]),
         "calibration": cal_text,
         "limitations": "see LIMITATIONS.md",
         "authors": ex["authors"],
@@ -105,27 +107,36 @@ def metadata(cfg: dict, layer: dict, norm: tuple[float, float], cv: pd.DataFrame
     }
 
 
-def layers(cfg: dict) -> list[dict]:
+FEATURE_WORDS = {"ntl": "night lights", "pop": "population", "rwi": "wealth",
+                 "dist_grid": "grid distance", "travel_min": "travel time",
+                 "built": "built-up share"}
+
+
+def layers(cfg: dict, models: dict[str, str] | None = None) -> list[dict]:
     iso, year = cfg["country"]["iso3"].lower(), cfg["reference_year"]
-    model = ("LightGBM regression of the household share using off-grid solar for lighting, "
-             "trained on census sector labels with night lights, population, wealth, grid "
-             "distance, travel time and built-up share; calibrated to the national total by a "
+    models = models or {}
+    suffix = cfg["export"].get("file_suffix", "")
+    words = [FEATURE_WORDS.get(f, f) for f in cfg["features"]]
+    model = (f"{MODEL_NAMES[models.get('solar_share', 'lightgbm')]} of the household share "
+             "using off-grid solar for lighting, trained on census sector labels with "
+             f"{', '.join(words[:-1])} and {words[-1]}; calibrated to the national total by a "
              "logit shift.")
     return [
         {"key": "penetration", "title": "Off-grid solar penetration",
-         "file": f"{iso}_ogs_penetration_{year}_1km.tif", "log": False,
+         "file": f"{iso}_ogs_penetration_{year}_1km{suffix}.tif", "log": False,
          "targets": ["solar_share"],
          "direction": "1 = highest predicted share of households using off-grid solar; "
                       "0 = no predicted solar use; nodata where (almost) nobody lives",
          "description": "Off-grid solar penetration (0-1, 1 = highest)",
          "method": model},
         {"key": "underserved", "title": "Underserved solar market",
-         "file": f"{iso}_ogs_underserved_{year}_1km.tif", "log": False,
+         "file": f"{iso}_ogs_underserved_{year}_1km{suffix}.tif", "log": False,
          "targets": ["solar_share", "grid_share"],
          "direction": "1 = most households with neither grid electricity nor off-grid solar "
                       "per pixel; 0 = none (or nobody lives there)",
          "description": "Underserved solar market (0-1, 1 = most unserved households)",
-         "method": model + " A second model predicts the grid share; unserved households per "
+         "method": model + f" A second model ({MODEL_NAMES[models.get('grid_share', 'lightgbm')]})"
+                           " predicts the grid share; unserved households per "
                            "pixel = households x max(0, 1 - grid share - calibrated solar share)."},
     ]
 
@@ -169,12 +180,13 @@ def run(cfg: dict) -> None:
     # underserved count is simply ~0 there.
     values = {"penetration": np.where(pop >= ex["min_population"], solar, np.nan),
               "underserved": unserved_households(households, grid_share, solar)}
-    for layer in layers(cfg):
+    models = map_models(paths.reports)
+    for layer in layers(cfg, models):
         arr, lo, hi = normalise(values[layer["key"]], pct, log=layer["log"])
         arr[np.isnan(values[layer["key"]])] = np.nan
         out = paths.outputs / layer["file"]
         write_cog(arr, profile, ex["nodata"], layer["description"], out)
-        meta = metadata(cfg, layer, (lo, hi), cv, cal)
+        meta = metadata(cfg, layer, (lo, hi), cv, cal, models)
         out.with_suffix(".yml").write_text(yaml.safe_dump(meta, sort_keys=False, width=100),
                                            encoding="utf-8")
         save_quicklook(arr, layer["description"],
