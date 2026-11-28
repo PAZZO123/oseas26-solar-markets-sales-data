@@ -168,6 +168,19 @@ it operates at, because that determines the job it can do:
 
 ## Our solution (work in progress)
 
+[![tests](https://github.com/PAZZO123/oseas26-solar-markets-sales-data/actions/workflows/tests.yml/badge.svg)](https://github.com/PAZZO123/oseas26-solar-markets-sales-data/actions/workflows/tests.yml)
+[![Code licence: MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
+[![Layer licence: CC BY-NC 4.0](https://img.shields.io/badge/layers-CC%20BY--NC%204.0-lightgrey.svg)](#licence)
+
+### Team Pillar
+
+| Member | GitHub |
+| --- | --- |
+| Straton Patrick Mbabazi | [@PAZZO123](https://github.com/PAZZO123) |
+| Gad Anaclet Irumva | [@irumvag](https://github.com/irumvag) |
+| Akariza Uwase Best Raissa | [@Raissa12best](https://github.com/Raissa12best) |
+| Igiraneza Theogene | [@Theogene120](https://github.com/Theogene120) |
+
 We are building the market-reality layer for **Rwanda** at 1 km resolution:
 
 1. **Labels:** share of households using off-grid solar for lighting, from the Rwanda
@@ -381,6 +394,20 @@ Who uses the map, what each of them needs, and the gaps we are closing for them 
 
 What the model cannot see, where it will be wrong and who it might misallocate capital toward
 is in [`LIMITATIONS.md`](LIMITATIONS.md). Read it before using the layers for decisions.
+
+### Licence
+
+- **Code** (everything in `src/`, `tests/` and the pipeline config): [MIT](LICENSE).
+- **Output layers** (`outputs/*.tif` and their metadata): CC BY-NC 4.0, because one input, the
+  Meta Relative Wealth Index, is CC BY-NC 4.0. All other inputs are CC BY 4.0.
+- **Survey data** (census, DHS) is never redistributed here; only aggregates are committed.
+
+### Continuous integration
+
+Every push and pull request runs `ruff check src tests` and `pytest -q` on GitHub Actions
+(`.github/workflows/tests.yml`). Most tests build small synthetic data; the few that need the census or
+boundary files are skipped when those files are absent (they never go to GitHub). The EAE
+conformance tests check the committed layers in `outputs/`.
 
 ### Development setup
 
