@@ -396,6 +396,7 @@ def page_data(cfg: dict, summary: gpd.GeoDataFrame, train: pd.DataFrame,
         "totals": {"unserved_hh": _num(props["unserved_hh"].sum(), 0),
                    "households": _num(props["households"].sum(), 0)},
         "calibration": {"target_share": cal.get("target_share"),
+                        "census_share": cal.get("census_share"),
                         "source": cal.get("target_source")},
         "links": LINKS,
     }
@@ -479,7 +480,9 @@ def add_user_fields(data: dict, cfg: dict) -> dict:
     feats = data["sectors"]["features"]
     props = pd.DataFrame([f["properties"] for f in feats])
     rules = cfg["webmap"]["routes"]
-    national = data["calibration"]["target_share"]
+    # Sectors are compared with the census national share (same source as their own shares),
+    # even when the map is calibrated to the GOGLA sales total.
+    national = data["calibration"].get("census_share") or data["calibration"]["target_share"]
     props["route"] = delivery_routes(props, national, rules)
     props["unserved_share"], props["rank_share"] = share_ranks(props)
     paths = get_paths(cfg)

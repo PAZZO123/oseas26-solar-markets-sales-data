@@ -97,11 +97,35 @@ model:
     reg_lambda: 5.0
     verbose: -1
 
+sales:
+  # GOGLA affiliate sales of solar energy kits in Rwanda (python -m solar_markets.sales).
+  # National only: they set how much solar the map shows, never where.
+  file: data/reference/gogla_rwa_sales.csv
+  reference_date: 2022-08-15      # PHC5 census night, so the two totals describe the same day
+  households: null                # null = census household total (reports/labels_summary.json)
+  lifetime_years: [2, 3, 4]       # how long a product keeps working
+  coverage: [1.0, 0.8]            # share of all solar sales that GOGLA affiliates report
+  units_per_household: [1.0, 1.25]  # households owning more than one product
+  central: {lifetime_years: 3, coverage: 1.0, units_per_household: 1.0}
+  compare:
+    # REG off-grid access, January 2022 (as cited in GOGLA's Rwanda Country Brief, p. 2);
+    # counts any off-grid electricity, not only the main light.
+    reg_offgrid_access_2022_01: 0.197
+  notes: >-
+    Units sold are spread evenly over each reporting period and count as working for the
+    product lifetime. GOGLA covers its affiliates only (coverage < 1 adds unreported sales);
+    some households own several products or replaced a broken one (units_per_household > 1).
+    H2 2021, H1 2022 and 2023 are derived from GOGLA's rounded percentage changes.
+
 calibration:
-  # Leave null to use the weighted national values computed by the labels stage
-  # (reports/labels_summary.json); set a number to override, e.g. a GOGLA-derived share.
+  # Which national solar share the map is scaled to:
+  #   gogla:  the central GOGLA sales scenario (reports/gogla_control_total.json), independent
+  #           of the census labels; run solar_markets.sales first
+  #   census: the census national share (reports/labels_summary.json), same source as the labels
+  # target_share overrides both with a fixed number.
+  control: gogla
   target_share: null
-  target_source: Rwanda PHC5 2022, households whose main light is solar
+  target_source: null             # null = described automatically
   avg_household_size: null
 
 validation:

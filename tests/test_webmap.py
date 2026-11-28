@@ -36,6 +36,7 @@ def test_zone_sums_ignore_nan_and_unzoned():
 def test_pipeline_from_features_to_map(tmp_path):
     """Synthetic feature stack -> model -> calibrate -> export -> web map."""
     cfg = copy.deepcopy(CFG)
+    cfg["calibration"]["control"] = "census"
     cfg["country"]["bbox"] = [30.0, -2.0, 30.2, -1.8]
     cfg["paths"] = {k: str(tmp_path / k) for k in cfg["paths"]}
     for k in cfg["paths"]:
@@ -295,3 +296,15 @@ def test_legend_colour_notes_match_the_colour_ramps():
         low, high = (sum(colormaps[spec["cmap"]](t)[:3]) for t in (0.0, 1.0))
         if high > low:
             assert not spec["colour_note"].startswith("darker"), spec["key"]
+
+
+def test_routes_compare_sectors_with_the_census_share_not_the_gogla_target(tmp_path):
+    cfg = copy.deepcopy(CFG)
+    cfg["paths"] = {k: str(tmp_path / k) for k in cfg["paths"]}
+    feats = [{"type": "Feature", "properties": sector_props(id=1, census_solar=0.16),
+              "geometry": None}]
+    data = {"sectors": {"type": "FeatureCollection", "features": feats},
+            "calibration": {"target_share": 0.184, "census_share": 0.139}}
+    out = W.add_user_fields(data, cfg)
+    assert out["route_rules"]["solar_share_min"] == 0.139
+    assert out["sectors"]["features"][0]["properties"]["route"] == "solar_grow"

@@ -1,0 +1,17 @@
+period,start,end,units,status,source,page,note
+H1 2016,2016-01-01,2016-06-30,129779,published,GOGLA Rwanda Country Brief (2022),1,Sales figure (portable lanterns + multi-light systems + solar home systems)
+H2 2016,2016-07-01,2016-12-31,89161,published,GOGLA Rwanda Country Brief (2022),1,same figure
+H1 2017,2017-01-01,2017-06-30,190781,published,GOGLA Rwanda Country Brief (2022),1,same figure
+H2 2017,2017-07-01,2017-12-31,80529,published,GOGLA Rwanda Country Brief (2022),1,same figure
+H1 2018,2018-01-01,2018-06-30,47741,published,GOGLA Rwanda Country Brief (2022),1,same figure
+H2 2018,2018-07-01,2018-12-31,98723,published,GOGLA Rwanda Country Brief (2022),1,same figure
+H1 2019,2019-01-01,2019-06-30,65030,published,GOGLA Rwanda Country Brief (2022),1,same figure
+H2 2019,2019-07-01,2019-12-31,47984,published,GOGLA Rwanda Country Brief (2022),1,same figure
+H1 2020,2020-01-01,2020-06-30,78326,published,GOGLA Rwanda Country Brief (2022),1,same figure
+H2 2020,2020-07-01,2020-12-31,74986,published,GOGLA Rwanda Country Brief (2022),1,same figure
+H1 2021,2021-01-01,2021-06-30,97374,published,GOGLA Rwanda Country Brief (2022),1,same figure; text: about 97000 units
+H2 2021,2021-07-01,2021-12-31,139241,derived,GOGLA Sales and Impact Report H2 2022,22,108608 / (1 - 0.22): Table 3 gives H2 2022 as -22% v. Jul-Dec 2021 (rounded %)
+H1 2022,2022-01-01,2022-06-30,157403,derived,GOGLA Sales and Impact Report H2 2022,22,108608 / (1 - 0.31): Table 3 gives H2 2022 as -31% v. Jan-Jun 2022 (rounded %)
+H2 2022,2022-07-01,2022-12-31,108608,published,GOGLA Sales and Impact Report H2 2022,22,Table 3 (Cash & PAYGo solar energy kits)
+2023,2023-01-01,2023-12-31,123000,derived,GOGLA Sales and Impact Report H2 2024,27,170970 / 1.39: 2024 sales were +39% v. 2023 (rounded %)
+2024,2024-01-01,2024-12-31,170970,published,GOGLA Sales and Impact Report H2 2024,27,"text: 170,970 units sold in 2024"

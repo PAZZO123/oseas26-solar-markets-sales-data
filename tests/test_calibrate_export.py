@@ -39,11 +39,28 @@ def test_logit_shift_rejects_impossible_target():
 def test_calibration_target_uses_labels_summary_unless_overridden(tmp_path):
     (tmp_path / "labels_summary.json").write_text(
         json.dumps({"solar_share": 0.156, "avg_household_size": 4.1}))
-    cal = {"target_share": None, "avg_household_size": None, "target_source": "census"}
+    cal = {"control": "census", "target_share": None, "avg_household_size": None,
+           "target_source": None}
     share, size, source = C.calibration_target(cal, tmp_path)
     assert (share, size) == (0.156, 4.1) and "labels_summary.json" in source
     share, size, source = C.calibration_target(cal | {"target_share": 0.2}, tmp_path)
-    assert (share, size, source) == (0.2, 4.1, "census")
+    assert (share, size) == (0.2, 4.1) and "target_share" in source
+
+
+def test_calibration_target_reads_the_gogla_control_total(tmp_path):
+    (tmp_path / "labels_summary.json").write_text(
+        json.dumps({"solar_share": 0.139, "avg_household_size": 4.06}))
+    cal = {"control": "gogla", "target_share": None, "avg_household_size": None,
+           "target_source": None}
+    with pytest.raises(FileNotFoundError, match="solar_markets.sales"):
+        C.calibration_target(cal, tmp_path)
+    (tmp_path / "gogla_control_total.json").write_text(json.dumps({
+        "central_share": 0.18, "reference_date": "2022-08-15", "range": [0.12, 0.3],
+        "central": {"lifetime_years": 3, "coverage": 1.0}}))
+    share, size, source = C.calibration_target(cal, tmp_path)
+    assert (share, size) == (0.18, 4.06) and source.startswith("GOGLA")
+    with pytest.raises(ValueError):
+        C.calibration_target(cal | {"control": "dhs"}, tmp_path)
 
 
 def test_normalise_clips_at_percentiles():
@@ -61,6 +78,7 @@ def test_unserved_households_never_negative():
 
 def test_calibrate_and_export_end_to_end(tmp_path):
     cfg = copy.deepcopy(CFG)
+    cfg["calibration"]["control"] = "census"   # GOGLA path is tested in test_sales.py
     cfg["country"]["bbox"] = [30.0, -2.0, 30.2, -1.8]
     cfg["paths"] = {k: str(tmp_path / k) for k in cfg["paths"]}
     for k in cfg["paths"]:
