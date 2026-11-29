@@ -63,3 +63,18 @@ def test_run_end_to_end_on_synthetic_dhs_file(tmp_path):
     assert summary["households"] == 6
     assert summary["national"]["solar"] == pytest.approx(2 / 6)
     assert (tmp_path / "reports" / "dhs_validation.png").exists()
+
+
+def test_outlier_districts_say_which_source_is_off():
+    table = pd.DataFrame({
+        "district_code": [1, 2, 3, 4], "district": ["A", "B", "C", "D"],
+        "solar_share":      [0.09, 0.20, 0.10, 0.20],
+        "dhs_solar":        [0.23, 0.32, 0.40, 0.21],
+        "solar_share_pred": [0.26, 0.21, 0.25, 0.22],
+    })
+    out = V.outlier_districts(table, 8).set_index("district")
+    assert out.loc["A", "cause"] == "labels"        # model agrees with DHS, census is off
+    assert out.loc["B", "cause"] == "since_2022"    # model agrees with census, DHS is higher
+    assert out.loc["C", "cause"] == "model"         # off against both
+    assert "D" not in out.index
+    assert out.index[0] == "A"                      # largest error first (17 pp)

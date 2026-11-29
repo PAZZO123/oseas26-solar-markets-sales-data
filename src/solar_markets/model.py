@@ -1,9 +1,10 @@
-"""Step 3: train LightGBM, report random vs blocked CV, explain with SHAP, predict every pixel.
+"""Step 3: train and compare models, report random vs blocked CV, explain with SHAP, predict.
 
 Inputs:  data/processed/train_table.csv, data/processed/feature_stack.tif,
          data/processed/labels.gpkg (for the re-aggregation check)
 Outputs: reports/cv_results.csv            random vs blocked CV, LightGBM vs baselines
-         models/lgbm_<target>.txt          final models trained on all areas
+         reports/model_choice.json         which model each target uses, and why
+         models/<lgbm|linear>_<target>.*   final models trained on all areas
          reports/feature_importance.png    SHAP summary for solar_share
          reports/feature_effects.csv       mean |SHAP| and direction per feature and target
          reports/shap_values.csv           per-area SHAP values (top drivers for the web map)
@@ -16,10 +17,15 @@ Owner:   C (model); see Part 9 of the team playbook.
 Each target in `model.targets` gets its own model. Random CV mixes neighbouring areas between
 train and test sets and is optimistic; blocked CV holds out whole districts and is the honest
 estimate for a district the model has never seen.
+
+`model.final_model` picks the model that makes the maps: `auto` keeps the simpler linear model
+unless LightGBM beats it in blocked CV by more than `model.min_r2_gain`; `linear` or `lightgbm`
+forces one (also per target, e.g. {solar_share: linear, grid_share: auto}).
 """
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import geopandas as gpd
@@ -77,6 +83,71 @@ def splitters(mcfg: dict, n_groups: int) -> list[tuple[str, object]]:
         ("random", KFold(k, shuffle=True, random_state=mcfg["random_state"])),
         (f"blocked by {mcfg['block_column']}", GroupKFold(min(k, n_groups))),
     ]
+
+
+def choose_model(cv: pd.DataFrame, target: str, choice: str, min_gain: float) -> dict:
+    """The model that makes the map for `target`, with the blocked-CV scores behind the choice.
+
+    `auto` prefers the simpler, more transparent linear model and only switches to LightGBM when
+    it scores clearly better (R2 gain above `min_gain`) in districts it has not seen.
+    """
+    blocked = cv[(cv["target"] == target) & cv["cv"].str.startswith("blocked")]
+    scores = {r.model: {"r2": float(r.r2), "mae_pp": float(r.mae_pp)}
+              for r in blocked.itertuples()}
+    if choice not in ("auto", "linear", "lightgbm"):
+        raise ValueError(f"model.final_model must be auto, linear or lightgbm, not {choice}")
+    if choice != "auto":
+        model, reason = choice, "set in config.yml (model.final_model)"
+    else:
+        gain = scores["lightgbm"]["r2"] - scores["linear"]["r2"]
+        model = "lightgbm" if gain > min_gain else "linear"
+        reason = (f"blocked-CV R2 gain of LightGBM over linear is {gain:+.3f}; LightGBM is used "
+                  f"only above {min_gain:+.3f}")
+    return {"model": model, "reason": reason, "blocked_cv": scores}
+
+
+class LinearModel:
+    """Linear regression on the (transformed) features with exact SHAP values.
+
+    For a linear model the SHAP value of feature j is coef_j * (x_j - mean_j), so the feature
+    analysis reads the same way as for LightGBM.
+    """
+
+    def __init__(self):
+        self.reg = LinearRegression()
+
+    def fit(self, X: pd.DataFrame, y: np.ndarray) -> LinearModel:
+        self.reg.fit(X.to_numpy(), y)
+        self.columns, self.means = list(X.columns), X.mean().to_numpy()
+        return self
+
+    def predict(self, X: pd.DataFrame) -> np.ndarray:
+        return self.reg.predict(X[self.columns].to_numpy())
+
+    def shap_values(self, X: pd.DataFrame) -> np.ndarray:
+        return (X[self.columns].to_numpy() - self.means) * self.reg.coef_
+
+    def save(self, out: Path) -> None:
+        out.write_text(json.dumps({"intercept": float(self.reg.intercept_),
+                                   "coefficients": dict(zip(self.columns,
+                                                            map(float, self.reg.coef_))),
+                                   "feature_means": dict(zip(self.columns,
+                                                             map(float, self.means)))},
+                                  indent=2))
+
+
+def fit_final(model: str, X_df: pd.DataFrame, y: np.ndarray, params: dict, models_dir: Path,
+              target: str):
+    """Fit the chosen model on all areas, save it and return it with its SHAP values."""
+    if model == "linear":
+        final = LinearModel().fit(X_df, y)
+        final.save(models_dir / f"linear_{target}.json")
+        return final, final.shap_values(X_df)
+    import shap
+
+    final = lgb.LGBMRegressor(**params).fit(X_df, y)
+    final.booster_.save_model(str(models_dir / f"lgbm_{target}.txt"))
+    return final, shap.TreeExplainer(final).shap_values(X_df)
 
 
 def feature_effects(shap_values: np.ndarray, X: pd.DataFrame) -> pd.DataFrame:
@@ -166,7 +237,8 @@ def run(cfg: dict) -> None:
         band_names = list(src.descriptions)
         grid = Grid(src.transform, src.width, src.height, str(src.crs))
 
-    cv_rows, effects, shap_frames, pixel_preds = [], [], [], {}
+    cv_rows, effects, shap_frames, pixel_preds, choices = [], [], [], {}, {}
+    final_cfg = mcfg.get("final_model", "auto")
     for target in targets:
         df = table.dropna(subset=[*features, target, block])
         dropped = len(table) - len(df)
@@ -179,12 +251,12 @@ def run(cfg: dict) -> None:
             rows, _ = cross_validate(X, y, groups, splitter, cv_name, mcfg["lightgbm"])
             cv_rows += [{"target": target, **r} for r in rows]
 
-        final = lgb.LGBMRegressor(**mcfg["lightgbm"]).fit(X_df, y)
-        final.booster_.save_model(str(paths.models / f"lgbm_{target}.txt"))
-
-        import shap
-
-        sv = shap.TreeExplainer(final).shap_values(X_df)
+        choice = final_cfg.get(target, "auto") if isinstance(final_cfg, dict) else final_cfg
+        choices[target] = choose_model(pd.DataFrame([r for r in cv_rows if r["target"] == target]),
+                                       target, choice, mcfg.get("min_r2_gain", 0.02))
+        print(f"  map model: {choices[target]['model']} ({choices[target]['reason']})")
+        final, sv = fit_final(choices[target]["model"], X_df, y, mcfg["lightgbm"], paths.models,
+                              target)
         effects.append(feature_effects(sv, X_df).assign(target=target))
         shap_frames.append(pd.DataFrame(sv, columns=features)
                            .assign(area_id=df["area_id"].to_numpy(), target=target))
@@ -204,6 +276,7 @@ def run(cfg: dict) -> None:
     cv.to_csv(paths.reports / "cv_results.csv", index=False)
     pd.concat(effects).to_csv(paths.reports / "feature_effects.csv", index=False)
     pd.concat(shap_frames).to_csv(paths.reports / "shap_values.csv", index=False)
+    (paths.reports / "model_choice.json").write_text(json.dumps(choices, indent=2))
     print("\nCross-validation (MAE in percentage points):")
     print(cv.round(3).to_string(index=False))
 

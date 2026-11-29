@@ -1,7 +1,8 @@
 # What this model cannot see
 
 This page covers the two Rwanda layers in `outputs/` (off-grid solar penetration and underserved
-solar market, version 0.1, OSEAS 2026 midpoint). The file each number comes from is given in
+solar market, version 0.2, after the OSEAS 2026 jury feedback) and their open variant in
+`outputs/open/` (the same without the wealth index). The file each number comes from is given in
 brackets.
 
 ## 1. What it measures, and what it doesn't
@@ -30,15 +31,21 @@ of solar growth since the 2022 census (DHS 2025: solar 19.6% nationally).
 - **Inside a sector.** Labels are sector averages (416 sectors). The model never sees a single
   village, so a poor village inside a better-off sector is averaged away, and the 1 km
   pixels can be smoother or more extreme than reality. Pixel predictions re-aggregated to
-  sectors differ from the labels by 7.0 pp (solar) and 10.3 pp (grid) on average
+  sectors differ from the labels by 7.3 pp (solar) and 10.3 pp (grid) on average
   [`reports/reaggregation.csv`].
 - **In districts it has not seen.** With whole districts held out, the solar-share error is
-  8.0 pp on average (R² 0.21), against 7.6 pp with random splits; for grid share 11.3 pp (R² 0.63)
-  [`reports/cv_results.csv`]. Solar use is only weakly predictable from what satellites see, and
-  LightGBM does not beat a linear model on it. After calibration, district shares are off by
-  4.3 pp on average, worst in **Nyaruguru (−16.9 pp)**, then Bugesera (+9.1 pp), Rulindo (−8.9 pp)
-  and Rutsiro (+7.9 pp) [`reports/calibration_districts.csv`]. Predictions there deserve less
-  trust; the model pulls unusual districts towards the national pattern.
+  7.9 pp on average (R² 0.23, linear model), against 7.7 pp with random splits; for grid share
+  11.3 pp (R² 0.63, LightGBM) [`reports/cv_results.csv`]. Solar use is only weakly predictable
+  from what satellites see, and LightGBM does not beat a linear model on it, so the linear
+  model makes the solar map [`reports/model_choice.json`]. The model pulls unusual districts
+  towards the national pattern.
+- **In districts where the labels are off.** Twelve districts are 8 points or more off the
+  census or DHS 2025 [`reports/outlier_districts.csv`]. In seven (e.g. **Nyaruguru**, −12.7 pp
+  against the census but −2.8 pp against DHS; **Bugesera**, +17.3 vs +3.0), the model agrees with
+  DHS and the census label is the odd one out, which points at the estimated solar/grid split.
+  In four (Rulindo, Gakenke, Kamonyi, Muhanga) the model agrees with the census and DHS finds
+  9-15 points more solar: change since 2022 the model cannot see. Only Ngororero is off against
+  both. Treat all twelve with care.
 - **Where nobody lives** the penetration layer is nodata (fewer than 5 people per pixel:
   national parks, lakes).
 - **Places unlike any sector:** national parks, wetlands, refugee camps, new settlements built
@@ -58,9 +65,17 @@ of solar growth since the 2022 census (DHS 2025: solar 19.6% nationally).
   low-voltage lines, or include lines that were never built.
 - Population grids can misplace rural people, which shifts household counts in the
   underserved layer.
-- Calibration currently uses the census national share (13.9%), the same source as the
-  labels. It fixes the level of the 1 km map (the shift was small, −0.06 on the logit scale);
-  it is not an independent check. GOGLA sales are the planned independent control total.
+- **The national level comes from solar sales, with assumptions.** The map is calibrated to
+  GOGLA's reported Rwanda kit sales still in use on census night: 18.4% of households
+  [`reports/gogla_control_total.json`]. This is independent of the census labels, but rests on
+  three things nobody measures: how long kits keep working (3 years assumed; 2-4 tested), how
+  much of the market GOGLA affiliates report (all of it assumed; 80% tested), and how many kits
+  one household owns (1 assumed; 1.25 tested). Across these 12 scenarios the share runs from
+  11.5% to 28.7%. Three of the 16 sales figures are derived from GOGLA's rounded percentage
+  changes, not published as numbers (H2 2021, H1 2022, 2023). Sales say nothing about where
+  kits went: GOGLA keeps company and regional data private.
+- The calibrated map counts any working kit, while the census label counts the *main* light;
+  so the map sits about 4 points above census district shares by design.
 
 ## 4. Who it might misallocate capital toward or away from
 
@@ -73,8 +88,10 @@ of solar growth since the 2022 census (DHS 2025: solar 19.6% nationally).
 - **Toward dense and large areas.** The underserved layer counts households, so populous
   pixels and large sectors (e.g. Rwimiyaga and Karangazi in Nyagatare) rank above remote ones
   with a higher unserved *share* but fewer people.
-- **Toward or away from high-solar districts** like Nyaruguru, where the model under-predicts
-  solar (−16.9 pp) and therefore over-states the unserved gap.
+- **Toward or away from districts where the census solar estimate is off** (the seven "labels"
+  outliers above). In Nyaruguru the census estimate is high and the map is lower; in Bugesera,
+  Rutsiro and Burera the census estimate is low and the map is higher. Where they disagree, the
+  map has DHS 2025 on its side, but neither is a field visit.
 - **Away from** groups the census or population grids undercount: informal settlements,
   mobile and refugee populations.
 - **Through the "who should serve them" routes.** The map calls a sector a grid job when at least
@@ -93,6 +110,8 @@ of solar growth since the 2022 census (DHS 2025: solar 19.6% nationally).
 - Prefer areas where the model and the census agree. Each sector card's "How sure are we"
   section flags the sectors where they don't, or where the district is off. Check each priority
   zone's drivers in the web map's details card before acting on it.
-- Commercial use is restricted: the layers are CC BY-NC 4.0 because the wealth index input is.
-- Re-run with newer survey data when available (EICV7, the next DHS, MTF), and with GOGLA
-  calibration.
+- Commercial use: the main layers are CC BY-NC 4.0 because the wealth index input is. The
+  open layers in `outputs/open/` leave it out, are CC BY 4.0 and are just as accurate; use
+  them for anything commercial, and for EAE.
+- Re-run with newer survey data when available (EICV7, the next DHS, MTF, the census
+  microdata), and add each new GOGLA sales round to `data/reference/gogla_rwa_sales.csv`.

@@ -183,48 +183,87 @@ it operates at, because that determines the job it can do:
 
 We are building the market-reality layer for **Rwanda** at 1 km resolution:
 
-1. **Labels:** share of households using off-grid solar for lighting, from the Rwanda
-   Population and Housing Census 2022 (sector level), upgraded later to DHS 2019-20 GPS clusters.
+1. **Labels (where):** share of households using off-grid solar for lighting, from the Rwanda
+   Population and Housing Census 2022 (sector level). Why not DHS clusters yet, and the plan:
+   [`docs/jury-feedback.md`](docs/jury-feedback.md#1-labels).
 2. **Features:** VIIRS night lights, WorldPop population, Meta Relative Wealth Index,
    distance to grid (Gridfinder), travel time to cities and built-up share.
-3. **Model:** LightGBM, with random and blocked (by district) cross-validation and SHAP
-   feature analysis framed as hypotheses.
-4. **Calibration:** logit shift so the national total matches a control total (census now,
-   GOGLA sales next).
+3. **Model:** linear regression and LightGBM, compared under random and blocked (by district)
+   cross-validation; blocked CV picks the map model (linear for solar share, LightGBM for grid
+   share). SHAP feature analysis framed as hypotheses.
+4. **Solar sales (how much):** GOGLA's published Rwanda sales, turned into the number of solar
+   products still working on census day, set the national solar total. The map is calibrated
+   to it by a logit shift, so the level no longer comes from the same census as the labels.
 5. **Outputs:** two EAE-conformant 0-1 rasters (off-grid solar penetration, underserved
-   market) with metadata, a limitations statement and an interactive map. The map adds a "who
-   should serve them" layer that sorts every sector into grid connections, a working solar
-   market, or a solar market not yet arrived.
+   market) with metadata, in two licences: CC BY-NC 4.0 (with the Meta wealth index) and an
+   **open CC BY 4.0 variant without it** that is just as accurate. Plus a limitations
+   statement and an interactive map. The map adds a "who should serve them" layer that sorts
+   every sector into grid connections, a working solar market, or a solar market not yet
+   arrived.
 
-### Results (midpoint, Rwanda 2022)
+What changed after the OSEAS 2026 jury feedback, point by point:
+[`docs/jury-feedback.md`](docs/jury-feedback.md).
 
-| CV scheme | Target | Mean baseline R² | Linear R² | LightGBM R² | LightGBM MAE |
-| --- | --- | --- | --- | --- | --- |
-| Random 5-fold | solar share | −0.02 | 0.26 | 0.31 | 7.6 pp |
-| Blocked by district | solar share | −0.04 | 0.23 | **0.21** | **8.0 pp** |
-| Random 5-fold | grid share | −0.01 | 0.62 | 0.67 | 10.5 pp |
-| Blocked by district | grid share | −0.02 | 0.61 | **0.63** | **11.3 pp** |
+### Results (Rwanda 2022, version 0.2)
+
+| CV scheme | Target | Mean baseline R² | Linear R² | LightGBM R² | Map model | Map model MAE |
+| --- | --- | --- | --- | --- | --- | --- |
+| Random 5-fold | solar share | −0.02 | 0.26 | 0.31 | linear | 7.7 pp |
+| Blocked by district | solar share | −0.04 | **0.23** | 0.21 | linear | **7.9 pp** |
+| Random 5-fold | grid share | −0.01 | 0.62 | 0.67 | LightGBM | 10.5 pp |
+| Blocked by district | grid share | −0.02 | 0.61 | **0.63** | LightGBM | **11.3 pp** |
 
 416 sectors, full `reports/cv_results.csv`. Random CV overstates accuracy because neighbouring
 sectors are similar; the blocked score is what to expect in a district the model has never
-seen. Grid access is predictable from what satellites see; solar use much less so. Under
-blocked CV LightGBM does not beat a linear model on solar share, which we report as a finding:
-with 416 labels and an estimated solar/grid split, the signal is weak.
+seen. Grid access is predictable from what satellites see; solar use much less so. LightGBM
+does not beat a linear model on solar share in blocked CV, so **the simpler linear model now
+makes the solar map** (`model.final_model: auto` keeps linear unless LightGBM gains more than
+0.02 R²; the choice and the scores behind it are in `reports/model_choice.json`). With 416
+labels and an estimated solar/grid split, the signal is weak, and we report that as a finding.
 
-After calibration (logit shift −0.06: the model's national level was already close), pixel
-predictions averaged back to districts differ from the census by 4.3 pp on average; the worst
-district is Nyaruguru (−16.9 pp), whose unusually high solar use (39%) the model under-predicts.
+**Solar sales set the national level** (`python -m solar_markets.sales`,
+`reports/gogla_control_total.*`). GOGLA's affiliates reported 47,000-191,000 solar kits sold
+in Rwanda every half year from 2016 to 2022 (`data/reference/gogla_rwa_sales.csv`, each figure
+with its report and page). Counting what was sold in the 3 years before census night (products
+still working) gives about 610,000 kits, enough for **18.4% of households** (12 scenarios of
+lifetime 2-4 years, market coverage and kits per household: 11.5-28.7%). That sits between the
+census (13.9%, main light only) and REG's off-grid access figure for January 2022 (19.7%).
+Calibrating to it moves every pixel by +0.32 on the logit scale; the ranking of places does not
+change. Against the independent DHS 2025 survey this removes most of the level gap:
+
+| Solar map, compared with DHS 2025 by district | r | Rank r | MAE | Ours − DHS |
+| --- | --- | --- | --- | --- |
+| Linear model, calibrated to the census (old control total) | 0.84 | 0.66 | 7.3 pp | −6.7 pp |
+| **Linear model, calibrated to GOGLA sales (now)** | **0.84** | **0.66** | **4.9 pp** | **−2.1 pp** |
+| LightGBM, calibrated to GOGLA sales (for comparison) | 0.84 | 0.71 | 4.9 pp | −2.1 pp |
+
+DHS 2025 is only used to check: it never trains or calibrates the model, and it did not pick
+the model either (LightGBM ranks districts a little better against DHS, but blocked CV, which
+uses the training labels only, prefers linear).
+
+**Outlier districts** (`reports/outlier_districts.csv`). Twelve districts are 8 points or more
+off the census or DHS. In seven, the model agrees with DHS and the census label is the odd
+one out: these are the districts where the estimated solar/grid split of the census tables is
+most likely wrong, e.g. **Nyaruguru** (model −12.7 pp against the census, −2.8 pp against DHS;
+the census estimate of 39% solar is well above DHS 2025's 29%) and **Bugesera** (+17.3 pp
+against the census, +3.0 pp against DHS). Four look like change since 2022 (Rulindo, Gakenke,
+Kamonyi, Muhanga: the model agrees with the census but DHS finds 9-15 points more solar), and
+only Ngororero is off against both. The weak spot is mostly the labels, not the model, which is
+why upgrading them comes first in [`docs/jury-feedback.md`](docs/jury-feedback.md#1-labels).
 
 **Feature analysis, as hypotheses (associations in the model, not causes)**
 (`reports/feature_importance.png`, `reports/feature_effects.csv`):
 
-- **H1.** Sectors with lower population density and less built-up land have higher predicted
-  solar penetration: solar fills in where the grid is thin.
+- **H1.** Lower population density is the strongest sign of higher solar penetration: solar
+  fills in where the grid is thin. (In the linear model, built-up land gets a positive weight
+  once density is held fixed; the two are strongly correlated, so we do not read that sign.)
 - **H2.** Longer travel time to a city goes with higher predicted solar penetration.
-- **H3.** Distance to the grid alone is a weaker signal than density: the most remote pixels
-  are not the ones with the most solar, consistent with remote, poor areas being reached by
-  neither grid nor solar companies.
+- **H3.** Further from the grid goes with slightly *less* predicted solar once density and
+  travel time are known: the most remote places are not the ones with the most solar,
+  consistent with remote, poor areas being reached by neither grid nor solar companies.
 - **H4.** Grid share rises with built-up area, night lights, density and wealth, as expected.
+- **H5.** Wealth (Meta RWI) adds almost nothing to solar share once the other clues are known
+  (mean |SHAP| under 0.1 pp). Dropping it does not hurt: see the open variant below.
 
 **Independent check with the Rwanda DHS 2025 survey** (`python -m solar_markets.validate`,
 `reports/dhs_validation.*`). DHS 2025 asked 14,427 households their main type of light, with
@@ -233,12 +272,13 @@ solar separate from grid, and is designed for district estimates. Across the 30 
 | Compared with DHS 2025 | Correlation r | Rank correlation | Ours − DHS (level) |
 | --- | --- | --- | --- |
 | Solar share, census labels (estimated solar/grid split) | 0.79 | 0.76 | −6.0 pp |
-| Solar share, our calibrated 1 km model | 0.84 | 0.71 | −6.7 pp |
+| Solar share, our calibrated 1 km model (GOGLA control total) | 0.84 | 0.66 | −2.1 pp |
 | Grid share, census labels | 0.91 | 0.82 | −6.8 pp |
 | Neither grid nor solar, census labels | 0.68 | 0.51 | +12.4 pp |
 
 The district pattern of our solar estimates agrees with an independent survey, which supports
-the estimated solar/grid split. The level gap is three years of growth: nationally DHS 2025
+the estimated solar/grid split on average (the outliers above are the exceptions). The census
+level gap is mostly three years of growth: nationally DHS 2025
 finds solar 19.6%, grid 53.9% and neither 26.5%, against 13.9%, 47.1% and 38.5% in the 2022
 census. Only district aggregates are written; DHS household data stays in `data/raw`.
 
@@ -283,9 +323,10 @@ the pixel under their centre. A quick-look of every band is saved to `reports/fe
 
 ### Model and validation
 
-`python -m solar_markets.model` trains one LightGBM regression per target in `config.yml`
-(`solar_share` for the penetration layer, `grid_share` for the underserved layer) on the six
-features, with `log1p` applied to `ntl`, `pop`, `travel_min` and `dist_grid`.
+`python -m solar_markets.model` trains a linear regression and a LightGBM regression per target
+in `config.yml` (`solar_share` for the penetration layer, `grid_share` for the underserved layer)
+on the six features, with `log1p` applied to `ntl`, `pop`, `travel_min` and `dist_grid`.
+Blocked CV picks which one makes the map (`model.final_model`, `reports/model_choice.json`).
 
 - **Two cross-validation schemes**, both in `reports/cv_results.csv`: random 5-fold, and
   blocked 5-fold where whole districts are held out together. Neighbouring sectors are similar,
@@ -309,13 +350,21 @@ households (share x population / average household size) add up to a national co
 Every pixel is shifted by the same constant on the logit scale, so values stay in 0-1 and the
 ranking of places is unchanged: calibration changes how much solar the map shows, not where.
 
-- **Target now:** the census national share and average household size computed by the labels
-  stage (`reports/labels_summary.json`). Set `calibration.target_share` in `config.yml` to use
-  another figure, such as a GOGLA-derived share (the planned upgrade).
+- **Target now: solar sales.** `calibration.control: gogla` uses the central scenario of
+  `python -m solar_markets.sales` (`reports/gogla_control_total.json`): GOGLA's reported kit
+  sales, counted as working for 3 years, divided by the census number of households. It is
+  independent of the census solar labels. `control: census` uses the census share instead, and
+  `calibration.target_share` overrides both with a fixed number. GOGLA sales are national
+  only, so they set *how much* solar the map shows; the census and the satellite clues decide
+  *where*. The assumptions (lifetime, how much of the market GOGLA affiliates report, kits per
+  household) cannot be measured, so all 12 scenarios are in `reports/gogla_control_total.csv`
+  and the range is part of the result.
 - `reports/calibration.json` records the target, household size, totals before and after, and
   the shift (|shift| < 0.3 means the model's level was already close). Calibrated pixels are
   re-aggregated to districts and compared with census district shares
-  (`reports/calibration_districts.csv`, MAE in percentage points).
+  (`reports/calibration_districts.csv`, MAE in percentage points). With the GOGLA target the
+  map sits about 4 points above the census district shares on average by design, so this MAE (5.3 pp) mixes level
+  and pattern; the DHS 2025 comparison above is the fairer check.
 
 ### Output layers (EAE)
 
@@ -334,6 +383,15 @@ pixels do not squash the rest; counts are kept linear so the largest unserved po
 out. The penetration layer is nodata where fewer than 5 people live in a pixel (national parks,
 lakes): a household share means nothing there. The layers are
 licensed CC BY-NC 4.0 because the Meta Relative Wealth Index input is non-commercial.
+
+**Open variant (CC BY 4.0).** `python -m solar_markets.variant --name open` re-runs model,
+calibration and export without the wealth index into `outputs/open/`
+(`rwa_ogs_penetration_2022_1km_open.tif`, `rwa_ogs_underserved_2022_1km_open.tif`, same
+metadata). Every remaining input is CC BY 4.0, so these layers can be used commercially, e.g.
+by solar companies. They lose nothing: blocked-CV R² for solar share is 0.245 without the
+wealth index against 0.233 with it, and the two penetration layers rank pixels the same
+(Spearman 1.00; underserved 0.99; `reports/variant_open.json`). **For EAE we recommend the open
+layers.**
 Quick-looks for the slides are saved to `reports/`.
 
 ### Interactive map
@@ -446,11 +504,13 @@ Each stage reads `config.yml` and writes one output that the next stage reads:
 python -m solar_markets.labels     # data/processed/labels.gpkg
 python -m solar_markets.features   # data/processed/feature_stack.tif, train_table.csv
 python -m solar_markets.model      # reports/cv_results.csv, outputs/solar_share_pred.tif
+python -m solar_markets.sales      # reports/gogla_control_total.* (GOGLA sales control total)
 python -m solar_markets.calibrate  # outputs/solar_share_calibrated.tif
 python -m solar_markets.export     # outputs/rwa_ogs_*.tif + .yml metadata
 python -m solar_markets.webmap     # docs/map.html
 python -m solar_markets.webmap --from-map   # rebuild docs/map.html only (template changes, no data)
-python -m solar_markets.validate   # reports/dhs_validation.* (needs the DHS 2025 file)
+python -m solar_markets.validate   # reports/dhs_validation.* + outlier_districts.csv (needs the DHS 2025 file)
+python -m solar_markets.variant --name open   # outputs/open/: CC BY 4.0 layers without the Meta RWI
 ```
 
 ### Repository layout
@@ -462,5 +522,5 @@ tests/                   config tests; EAE conformance tests for exported layers
 data/                    raw / interim / processed (git-ignored, see data/README.md)
 outputs/                 final rasters and metadata
 reports/                 cross-validation results and figures
-docs/                    interactive map (GitHub Pages)
+docs/                    interactive map (GitHub Pages), jury feedback response, EAE hand-off, demo script
 ```

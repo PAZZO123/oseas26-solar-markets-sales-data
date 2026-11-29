@@ -1,7 +1,8 @@
 """Step 4: logit-shift calibration so the national total matches the control total.
 
 Inputs:  outputs/solar_share_pred.tif, population band of data/processed/feature_stack.tif,
-         calibration target in config.yml (or reports/labels_summary.json when left null),
+         the control total: reports/gogla_control_total.json (GOGLA sales, the default),
+         reports/labels_summary.json (census) or a number in config.yml,
          data/processed/labels.gpkg + labels_district.csv (district check)
 Outputs: outputs/solar_share_calibrated.tif
          reports/calibration.json          target, household size, shift, totals, district MAE
@@ -33,21 +34,49 @@ EPS = 1e-4
 
 
 def calibration_target(cal: dict, reports: Path) -> tuple[float, float, str]:
-    """National solar share, average household size and the source of the share."""
+    """National solar share, average household size and the source of the share.
+
+    `cal["control"]` picks the share: `gogla` (sales stage, independent of the labels) or
+    `census` (labels stage); a number in `target_share` overrides both.
+    """
     summary_file = reports / "labels_summary.json"
     summary = json.loads(summary_file.read_text()) if summary_file.exists() else {}
     share, hh_size = cal.get("target_share"), cal.get("avg_household_size")
-    source = cal["target_source"]
-    if share is None:
+    source = cal.get("target_source")
+    control = cal.get("control", "census")
+    if share is not None:
+        source = source or "fixed value in config.yml (calibration.target_share)"
+    elif control == "gogla":
+        gogla_file = reports / "gogla_control_total.json"
+        if not gogla_file.exists():
+            raise FileNotFoundError(f"{gogla_file.name} not found; run solar_markets.sales")
+        gogla = json.loads(gogla_file.read_text())
+        c = gogla["central"]
+        share = gogla["central_share"]
+        source = source or (f"GOGLA solar kit sales, installed base on {gogla['reference_date']} "
+                            f"({c['lifetime_years']:g}-year lifetime, coverage {c['coverage']:g}; "
+                            f"scenario range {gogla['range'][0]:.1%}-{gogla['range'][1]:.1%})")
+    elif control == "census":
         if "solar_share" not in summary:
             raise FileNotFoundError(f"Set calibration.target_share or run the labels stage "
                                     f"({summary_file.name} not found)")
-        share, source = summary["solar_share"], f"{source} ({summary_file.name})"
+        share = summary["solar_share"]
+        source = source or ("Rwanda PHC5 2022, households whose main light is solar "
+                            f"({summary_file.name})")
+    else:
+        raise ValueError(f"calibration.control must be gogla or census, not {control}")
     if hh_size is None:
         if "avg_household_size" not in summary:
             raise FileNotFoundError("Set calibration.avg_household_size or run the labels stage")
         hh_size = summary["avg_household_size"]
     return float(share), float(hh_size), source
+
+
+def census_share(reports: Path) -> float | None:
+    summary_file = reports / "labels_summary.json"
+    if not summary_file.exists():
+        return None
+    return json.loads(summary_file.read_text()).get("solar_share")
 
 
 def logit_shift(p: np.ndarray, households: np.ndarray, target_share: float
@@ -111,6 +140,8 @@ def run(cfg: dict) -> None:
         "solar_households_after": after,
         "solar_households_target": share * total_hh,
         "logit_shift": delta,
+        # The census national share stays the yardstick for "above / below average" sectors.
+        "census_share": census_share(paths.reports),
     }
     labels_path = paths.processed / "labels.gpkg"
     districts_path = paths.processed / "labels_district.csv"

@@ -36,7 +36,7 @@ import pandas as pd
 import rasterio
 import yaml
 
-from solar_markets.config import cli_args, get_paths, load_config
+from solar_markets.config import cli_args, get_paths, load_config, map_models
 from solar_markets.export import normalise, unserved_households
 from solar_markets.features import KM_PER_DEG, Grid, area_zones, zone_means
 
@@ -89,8 +89,9 @@ LAYERS = [
      "table_unit": "homes in this sector"},
     {"key": "penetration", "group": "Results", "name": "Solar penetration",
      "short": "Share of homes lit by solar",
-     "description": "Estimated share of households whose main light is solar (calibrated to the "
-                    "2022 census). Blank where almost nobody lives.",
+     "description": "Estimated share of households whose main light is solar in 2022, scaled so "
+                    "the national total matches solar sales (GOGLA) or the census; see About "
+                    "this map. Blank where almost nobody lives.",
      "cmap": "viridis", "log": False, "unit": "of households", "format": "pct",
      "metric": "pred_solar", "metric_label": "of households use solar (model estimate)",
      "colour_note": "yellow = more solar, dark purple = little solar", "table_unit": "of homes"},
@@ -396,6 +397,7 @@ def page_data(cfg: dict, summary: gpd.GeoDataFrame, train: pd.DataFrame,
         "totals": {"unserved_hh": _num(props["unserved_hh"].sum(), 0),
                    "households": _num(props["households"].sum(), 0)},
         "calibration": {"target_share": cal.get("target_share"),
+                        "census_share": cal.get("census_share"),
                         "source": cal.get("target_source")},
         "links": LINKS,
     }
@@ -434,7 +436,9 @@ def model_errors(reports: Path) -> dict[str, float]:
     if not path.exists():
         return {}
     cv = pd.read_csv(path)
-    blocked = cv[cv["cv"].str.startswith("blocked") & (cv["model"] == "lightgbm")]
+    models = map_models(reports)
+    blocked = cv[cv["cv"].str.startswith("blocked")]
+    blocked = blocked[blocked["model"] == blocked["target"].map(models).fillna("lightgbm")]
     return {t: round(float(e), 1) for t, e in zip(blocked["target"], blocked["mae_pp"])}
 
 
@@ -477,7 +481,9 @@ def add_user_fields(data: dict, cfg: dict) -> dict:
     feats = data["sectors"]["features"]
     props = pd.DataFrame([f["properties"] for f in feats])
     rules = cfg["webmap"]["routes"]
-    national = data["calibration"]["target_share"]
+    # Sectors are compared with the census national share (same source as their own shares),
+    # even when the map is calibrated to the GOGLA sales total.
+    national = data["calibration"].get("census_share") or data["calibration"]["target_share"]
     props["route"] = delivery_routes(props, national, rules)
     props["unserved_share"], props["rank_share"] = share_ranks(props)
     paths = get_paths(cfg)

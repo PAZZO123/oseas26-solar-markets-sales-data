@@ -16,10 +16,10 @@
     },
     "solar share, our calibrated 1 km model": {
       "n_districts": 30,
-      "pearson_r": 0.842296520284946,
-      "rank_r": 0.7094549499443827,
-      "mae_pp": 7.362315077933397,
-      "mean_diff_pp": -6.671426388112386
+      "pearson_r": 0.8427317503770598,
+      "rank_r": 0.6605116796440489,
+      "mae_pp": 4.857202979348271,
+      "mean_diff_pp": -2.1147016338659776
     },
     "grid share, census labels": {
       "n_districts": 30,
@@ -35,5 +35,10 @@
       "mae_pp": 13.63128379996909,
       "mean_diff_pp": 12.352833953627256
     }
+  },
+  "outliers": {
+    "labels": 7,
+    "since_2022": 4,
+    "model": 1
   }
 }

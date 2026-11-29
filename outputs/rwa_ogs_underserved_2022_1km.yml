@@ -1,6 +1,6 @@
 name: Underserved solar market, Rwanda
 file: rwa_ogs_underserved_2022_1km.tif
-version: 0.1 (OSEAS 2026 midpoint)
+version: 0.2 (after OSEAS 2026 jury feedback)
 direction: 1 = most households with neither grid electricity nor off-grid solar per pixel; 0 = none (or
   nobody lives there)
 units: dimensionless index, 0-1
@@ -8,11 +8,11 @@ reference_year: 2022
 resolution: 30 arc-seconds (0.008333 deg, ~1 km), EPSG:4326
 extent: Rwanda national boundary
 nodata: -9999
-normalisation: min-max between percentile 2 (0) and percentile 98 (114.5), clipped to [0, 1]
-method: LightGBM regression of the household share using off-grid solar for lighting, trained on census
-  sector labels with night lights, population, wealth, grid distance, travel time and built-up share;
-  calibrated to the national total by a logit shift. A second model predicts the grid share; unserved
-  households per pixel = households x max(0, 1 - grid share - calibrated solar share).
+normalisation: min-max between percentile 2 (0) and percentile 98 (104.1), clipped to [0, 1]
+method: Linear regression of the household share using off-grid solar for lighting, trained on census
+  sector labels with night lights, population, travel time, built-up share, wealth and grid distance;
+  calibrated to the national total by a logit shift. A second model (LightGBM) predicts the grid share;
+  unserved households per pixel = households x max(0, 1 - grid share - calibrated solar share).
 labels: Rwanda Population and Housing Census 2022 (PHC5, NISR), main source of lighting per sector from
   the published tables C1.3, C1.5 and 8.12 (full census); the solar vs grid split per sector is estimated,
   see LIMITATIONS.md
@@ -23,15 +23,15 @@ features:
 - ESA WorldCover v200, built-up class (CC BY 4.0)
 - Meta Relative Wealth Index, Chi et al. 2022 (CC BY-NC 4.0)
 - Gridfinder predicted grid lines, Arderne et al. 2020 (CC BY 4.0)
-validation: 'LightGBM, solar_share: random CV R2 = 0.31, MAE = 7.6 pp; blocked by district_code CV R2
-  = 0.21, MAE = 8.0 pp; LightGBM, grid_share: random CV R2 = 0.67, MAE = 10.5 pp; blocked by district_code
+validation: 'Linear regression, solar_share: random CV R2 = 0.26, MAE = 7.7 pp; blocked by district_code
+  CV R2 = 0.23, MAE = 7.9 pp; LightGBM, grid_share: random CV R2 = 0.67, MAE = 10.5 pp; blocked by district_code
   CV R2 = 0.63, MAE = 11.3 pp'
-calibration: 13.9% of households (Rwanda PHC5 2022, households whose main light is solar (labels_summary.json));
-  average household size 4.06; logit shift -0.062
+calibration: 18.4% of households (GOGLA solar kit sales, installed base on 2022-08-15 (3-year lifetime,
+  coverage 1; scenario range 11.5%-28.7%)); average household size 4.06; logit shift +0.322
 limitations: see LIMITATIONS.md
 authors:
 - PAZZO123
 - irumvag
 - Raissa12best
 - Theogene120
-licence: CC BY-NC 4.0 (layers); code under the repository licence
+licence: CC BY-NC 4.0 (layers); code under the MIT licence

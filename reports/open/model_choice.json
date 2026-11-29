@@ -1,0 +1,38 @@
+{
+  "solar_share": {
+    "model": "linear",
+    "reason": "blocked-CV R2 gain of LightGBM over linear is -0.028; LightGBM is used only above +0.020",
+    "blocked_cv": {
+      "mean": {
+        "r2": -0.042139768532987176,
+        "mae_pp": 9.981770107823301
+      },
+      "linear": {
+        "r2": 0.24538246035746425,
+        "mae_pp": 7.871966721121532
+      },
+      "lightgbm": {
+        "r2": 0.21759640267866642,
+        "mae_pp": 7.838901895830953
+      }
+    }
+  },
+  "grid_share": {
+    "model": "lightgbm",
+    "reason": "blocked-CV R2 gain of LightGBM over linear is +0.031; LightGBM is used only above +0.020",
+    "blocked_cv": {
+      "mean": {
+        "r2": -0.016228955560496194,
+        "mae_pp": 18.76384955880604
+      },
+      "linear": {
+        "r2": 0.6055889215046688,
+        "mae_pp": 11.871481374839094
+      },
+      "lightgbm": {
+        "r2": 0.6369900038458898,
+        "mae_pp": 11.266284413329346
+      }
+    }
+  }
+}

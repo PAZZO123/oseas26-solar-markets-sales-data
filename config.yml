@@ -19,7 +19,8 @@ labels:
   # census:        Rwanda PHC5 2022 public microdata (h15, solar separate), needs a NISR login
   # census_tables: published PHC5 2022 tables, no login; solar vs grid split is estimated
   #                (see src/solar_markets/census_tables.py)
-  # dhs:           Rwanda DHS 2019-20 household recode + GPS clusters (not implemented yet)
+  # dhs:           DHS cluster labels (not implemented yet; DHS 2019-20 has no solar question and
+  #                DHS 2025 stays validation only, see docs/jury-feedback.md)
   source: census_tables
   admin_level: sector     # sector | district
   census:
@@ -80,6 +81,11 @@ model:
   random_state: 42
   n_splits: 5
   block_column: district_code   # spatial block for blocked cross-validation
+  # Which model makes the maps: auto keeps the simpler linear model unless LightGBM beats it in
+  # blocked CV by more than min_r2_gain (R2). Or force one: linear | lightgbm, or per target,
+  # e.g. {solar_share: linear, grid_share: auto}. The choice is saved to reports/model_choice.json.
+  final_model: auto
+  min_r2_gain: 0.02
   # Small trees and strong regularisation: only ~416 sector labels.
   lightgbm:
     n_estimators: 200
@@ -92,11 +98,35 @@ model:
     reg_lambda: 5.0
     verbose: -1
 
+sales:
+  # GOGLA affiliate sales of solar energy kits in Rwanda (python -m solar_markets.sales).
+  # National only: they set how much solar the map shows, never where.
+  file: data/reference/gogla_rwa_sales.csv
+  reference_date: 2022-08-15      # PHC5 census night, so the two totals describe the same day
+  households: null                # null = census household total (reports/labels_summary.json)
+  lifetime_years: [2, 3, 4]       # how long a product keeps working
+  coverage: [1.0, 0.8]            # share of all solar sales that GOGLA affiliates report
+  units_per_household: [1.0, 1.25]  # households owning more than one product
+  central: {lifetime_years: 3, coverage: 1.0, units_per_household: 1.0}
+  compare:
+    # REG off-grid access, January 2022 (as cited in GOGLA's Rwanda Country Brief, p. 2);
+    # counts any off-grid electricity, not only the main light.
+    reg_offgrid_access_2022_01: 0.197
+  notes: >-
+    Units sold are spread evenly over each reporting period and count as working for the
+    product lifetime. GOGLA covers its affiliates only (coverage < 1 adds unreported sales);
+    some households own several products or replaced a broken one (units_per_household > 1).
+    H2 2021, H1 2022 and 2023 are derived from GOGLA's rounded percentage changes.
+
 calibration:
-  # Leave null to use the weighted national values computed by the labels stage
-  # (reports/labels_summary.json); set a number to override, e.g. a GOGLA-derived share.
+  # Which national solar share the map is scaled to:
+  #   gogla:  the central GOGLA sales scenario (reports/gogla_control_total.json), independent
+  #           of the census labels; run solar_markets.sales first
+  #   census: the census national share (reports/labels_summary.json), same source as the labels
+  # target_share overrides both with a fixed number.
+  control: gogla
   target_share: null
-  target_source: Rwanda PHC5 2022, households whose main light is solar
+  target_source: null             # null = described automatically
   avg_household_size: null
 
 validation:
@@ -111,6 +141,9 @@ validation:
     solar_codes: [2]         # solar lantern / standalone solar system
     grid_codes: [1]          # electricity
     missing_codes: [99]
+    # A district is an outlier when the calibrated model is this many points off the census or
+    # DHS; reports/outlier_districts.csv says which of the three is likely wrong.
+    outlier_pp: 8
 
 webmap:
   # Who should serve a sector's unlit homes (docs/user-gaps.md). A sector is a grid job when at
@@ -135,14 +168,22 @@ export:
   # Pixels with fewer people than this are nodata in the penetration layer (parks, lakes).
   min_population: 5
   nodata: -9999
-  version: "0.1 (OSEAS 2026 midpoint)"
+  version: "0.2 (after OSEAS 2026 jury feedback)"
   labels_description: >-
     Rwanda Population and Housing Census 2022 (PHC5, NISR), main source of lighting per sector
     from the published tables C1.3, C1.5 and 8.12 (full census); the solar vs grid split per
     sector is estimated, see LIMITATIONS.md
   authors: [PAZZO123, irumvag, Raissa12best, Theogene120]
   # The Meta RWI input is CC BY-NC 4.0, so the layers carry its non-commercial term.
-  licence: CC BY-NC 4.0 (layers); code under the repository licence
+  licence: CC BY-NC 4.0 (layers); code under the MIT licence
+
+variants:
+  # python -m solar_markets.variant: the same pipeline with some inputs left out.
+  open:
+    # The Meta RWI is the only non-commercial input; without it the layers are CC BY 4.0.
+    drop_features: [rwi]
+    file_suffix: _open
+    licence: CC BY 4.0 (layers, no Meta RWI input); code under the MIT licence
 
 paths:
   raw: data/raw

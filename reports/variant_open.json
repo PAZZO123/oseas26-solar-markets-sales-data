@@ -1,0 +1,65 @@
+{
+  "variant": "open",
+  "features": [
+    "ntl",
+    "pop",
+    "travel_min",
+    "built",
+    "dist_grid"
+  ],
+  "licence": "CC BY 4.0 (layers, no Meta RWI input); code under the MIT licence",
+  "map_models": {
+    "solar_share": "linear",
+    "grid_share": "lightgbm"
+  },
+  "blocked_cv": [
+    {
+      "target": "solar_share",
+      "model": "mean",
+      "r2": -0.0421397685329871,
+      "mae_pp": 9.9817701078233,
+      "r2_main": -0.0421397685329871,
+      "mae_pp_main": 9.9817701078233
+    },
+    {
+      "target": "solar_share",
+      "model": "linear",
+      "r2": 0.2453824603574642,
+      "mae_pp": 7.871966721121532,
+      "r2_main": 0.2328597102228264,
+      "mae_pp_main": 7.933160642574845
+    },
+    {
+      "target": "solar_share",
+      "model": "lightgbm",
+      "r2": 0.2175964026786664,
+      "mae_pp": 7.838901895830953,
+      "r2_main": 0.2053101871451358,
+      "mae_pp_main": 7.999708434905314
+    },
+    {
+      "target": "grid_share",
+      "model": "mean",
+      "r2": -0.0162289555604961,
+      "mae_pp": 18.76384955880604,
+      "r2_main": -0.0162289555604961,
+      "mae_pp_main": 18.76384955880604
+    },
+    {
+      "target": "grid_share",
+      "model": "linear",
+      "r2": 0.6055889215046688,
+      "mae_pp": 11.871481374839094,
+      "r2_main": 0.6052810244855229,
+      "mae_pp_main": 11.844726630255566
+    },
+    {
+      "target": "grid_share",
+      "model": "lightgbm",
+      "r2": 0.6369900038458898,
+      "mae_pp": 11.266284413329346,
+      "r2_main": 0.6338639708759808,
+      "mae_pp_main": 11.325057232020056
+    }
+  ]
+}
