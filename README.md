@@ -168,6 +168,19 @@ it operates at, because that determines the job it can do:
 
 ## Our solution (work in progress)
 
+[![tests](https://github.com/PAZZO123/oseas26-solar-markets-sales-data/actions/workflows/tests.yml/badge.svg)](https://github.com/PAZZO123/oseas26-solar-markets-sales-data/actions/workflows/tests.yml)
+[![Code licence: MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
+[![Layer licence: CC BY-NC 4.0](https://img.shields.io/badge/layers-CC%20BY--NC%204.0-lightgrey.svg)](#licence)
+
+### Team Pillar
+
+| Member | GitHub |
+| --- | --- |
+| Straton Patrick Mbabazi | [@PAZZO123](https://github.com/PAZZO123) |
+| Gad Anaclet Irumva | [@irumvag](https://github.com/irumvag) |
+| Akariza Uwase Best Raissa | [@Raissa12best](https://github.com/Raissa12best) |
+| Igiraneza Theogene | [@Theogene120](https://github.com/Theogene120) |
+
 We are building the market-reality layer for **Rwanda** at 1 km resolution:
 
 1. **Labels:** share of households using off-grid solar for lighting, from the Rwanda
@@ -346,10 +359,10 @@ embedded) for desktop and mobile, published with GitHub Pages
   GeoTIFF layers with their metadata. The licence (CC BY-NC 4.0) is stated next to them.
 - **How sure are we**: a sector card says "check on the ground first", with the reason, when the
   census and the model disagree by more than 15 points or the district is off by 8 or more
-  (thresholds in `config.yml`, `webmap.confidence`). Accuracy figures are left out of the demo for
-  now. It also notes that DHS 2025 finds more
-  solar than the 2022 census. "Report a correction" opens a GitHub issue form with the sector
-  filled in, and a switch draws dashed borders on the sectors to check first.
+  (thresholds in `config.yml`, `webmap.confidence`); other sectors have no such section. Accuracy
+  figures are left out of the demo for now. A switch draws dashed borders on the sectors to check
+  first. The solar penetration card and "About this map" note that DHS 2025 finds more solar
+  than the 2022 census.
 - **Sector details follow the active layer**: its value, the Rwanda median sector and the share of
   sectors below it, how homes are lit (census 2022), the model estimate, the three SHAP drivers,
   and a table of every layer for that sector with its unit (click a row to switch the map to it).
@@ -381,6 +394,20 @@ Who uses the map, what each of them needs, and the gaps we are closing for them 
 
 What the model cannot see, where it will be wrong and who it might misallocate capital toward
 is in [`LIMITATIONS.md`](LIMITATIONS.md). Read it before using the layers for decisions.
+
+### Licence
+
+- **Code** (everything in `src/`, `tests/` and the pipeline config): [MIT](LICENSE).
+- **Output layers** (`outputs/*.tif` and their metadata): CC BY-NC 4.0, because one input, the
+  Meta Relative Wealth Index, is CC BY-NC 4.0. All other inputs are CC BY 4.0.
+- **Survey data** (census, DHS) is never redistributed here; only aggregates are committed.
+
+### Continuous integration
+
+Every push and pull request runs `ruff check src tests` and `pytest -q` on GitHub Actions
+(`.github/workflows/tests.yml`). Most tests build small synthetic data; the few that need the census or
+boundary files are skipped when those files are absent (they never go to GitHub). The EAE
+conformance tests check the committed layers in `outputs/`.
 
 ### Development setup
 
